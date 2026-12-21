@@ -1,0 +1,13 @@
+{
+  "name": "flight-16",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "node test/browser.mjs"
+  },
+  "dependencies": { "hls.js": "1.7.5" },
+  "devDependencies": { "playwright-core": "^1.58.0" }
+}
