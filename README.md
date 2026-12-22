@@ -6,12 +6,14 @@ The server uses yt-dlp to find the stream and rewrites the HLS playlists. It pas
 
 ## Run it
 
-Install Node.js 22 or newer and [yt-dlp](https://github.com/yt-dlp/yt-dlp), then run
+Install Node.js 22 or newer and [yt-dlp](https://github.com/yt-dlp/yt-dlp) 2026.3.17 or newer, then run
 
 ```sh
 npm ci
 npm start
 ```
+
+The yt-dlp packaged by Linux distributions is often too old. If `yt-dlp --version` shows an earlier date, install a current one and set `YT_DLP` to its path if it isn't first on your `PATH`.
 
 Open [the player](http://127.0.0.1:8787/) or use [the raw HLS playlist](http://127.0.0.1:8787/live.m3u8). Autoplay starts muted. The player speeds up a little if it falls behind and seeks back to live after a longer pause.
 
