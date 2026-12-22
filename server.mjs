@@ -68,7 +68,10 @@ export const BROADCAST = '/i/broadcasts/2YRrVkRznZoApm'
 
 export function relay({ resolve = resolveX, requestMedia = upstream } = {}) {
   const registry = new Registry()
-  const lookup = memoize(50, 5 * 60_000, 3, resolve)
+  const lookup = memoize(50, 5 * 60_000, 3, path => resolve(path).catch(error => {
+    console.error('Could not open the broadcast: ' + error.message)
+    throw error
+  }))
   const loadPlaylist = memoize(40, 100, 24, async url => {
     const result = await requestMedia(url, {}, AbortSignal.timeout(20000))
     return rewrite(await playlistText(result.response), result.url, registry.register.bind(registry))

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mediaURL, sourcePath } from '../source.mjs'
+import { mediaURL, resolverError, sourcePath } from '../source.mjs'
 import { directives, Registry, rewrite } from '../playlist.mjs'
 import { BROADCAST, relay } from '../server.mjs'
 
@@ -57,6 +57,41 @@ test('live window advances the sequence while preserving the newest media', () =
   const vod = rewrite(event + '#EXT-X-ENDLIST', origin, reg.register.bind(reg))
   assert.match(vod, /MEDIA-SEQUENCE:42\n/)
   assert.equal(reg.entries.size, 60)
+})
+
+test('a broadcaster reconnect does not stop the live window from being trimmed', () => {
+  const event = (count, breaks, header = '') => '#EXTM3U\n#EXT-X-PLAYLIST-TYPE:EVENT\n#EXT-X-MEDIA-SEQUENCE:0\n' + header +
+    Array.from({ length: count }, (_, i) => (breaks.includes(i) ? '#EXT-X-DISCONTINUITY\n' : '') +
+      '#EXT-X-PROGRAM-DATE-TIME:' + new Date(i*2000).toISOString() + '\n#EXTINF:2,\n' + i + '.ts\n').join('')
+  const trim = text => {
+    const reg = new Registry()
+    return { text: rewrite(text, origin, reg.register.bind(reg)), size: reg.entries.size }
+  }
+  const before = trim(event(60, [20]))
+  assert.equal(before.size, 18)
+  assert.match(before.text, /MEDIA-SEQUENCE:42\n#EXT-X-DISCONTINUITY-SEQUENCE:1\n/)
+  assert.doesNotMatch(before.text, /DISCONTINUITY\n/)
+  // A break that is still in the window keeps its tag and is not counted yet.
+  const inside = trim(event(60, [20, 42, 50], '#EXT-X-DISCONTINUITY-SEQUENCE:3\n'))
+  assert.equal(inside.size, 18)
+  assert.match(inside.text, /DISCONTINUITY-SEQUENCE:4\n/)
+  assert.equal(inside.text.match(/DISCONTINUITY\n/g).length, 2)
+  assert.equal(inside.text.match(/DISCONTINUITY-SEQUENCE/g).length, 1)
+})
+
+test('segments never push playlists out of the registry', () => {
+  const reg = new Registry(10)
+  const variant = reg.register('https://video.pscp.tv/v.m3u8', true)
+  const segments = Array.from({ length: 50 }, (_, i) => reg.register('https://video.pscp.tv/' + i + '.ts', false))
+  assert.ok(reg.entries.has(variant))
+  assert.equal(reg.entries.size, 11)
+  assert.ok(!reg.entries.has(segments[39]) && reg.entries.has(segments[40]))
+})
+
+test('resolver failures explain what to do', () => {
+  assert.match(resolverError({ code: 'ENOENT' }), /not found/)
+  assert.match(resolverError({ code: 2, stderr: 'Usage: yt-dlp\n\nyt-dlp: error: no such option: --no-plugin-dirs\n' }), /no such option.*\n.*too old/)
+  assert.equal(resolverError({ code: 1, stderr: 'WARNING: x\nERROR: [twitter] gone\n' }), 'ERROR: [twitter] gone')
 })
 
 test('fixed source, forwarded ranges, stripped upstream headers and no redirect leaks', async t => {

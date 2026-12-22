@@ -25,13 +25,22 @@ export function mediaURL(value, base) {
   return url
 }
 
+export function resolverError(error) {
+  if (error.code === 'ENOENT') return 'yt-dlp was not found. Install it or set YT_DLP to its path.'
+  if (error.killed) return 'yt-dlp timed out.'
+  const stderr = String(error.stderr || '')
+  const detail = stderr.match(/^.*\berror: .*$/im)?.[0].trim() || 'yt-dlp failed.'
+  return /no such option|No suitable extractor/.test(stderr)
+    ? detail + '\nThis yt-dlp is too old. Install 2026.3.17 or newer, or set YT_DLP to a newer copy.' : detail
+}
+
 export async function resolveX(path) {
   if (sourcePath(path) !== path) throw new Error('Invalid source')
   const { stdout } = await run(process.env.YT_DLP || 'yt-dlp', [
     '--ignore-config', '--no-plugin-dirs', '--no-cache-dir', '--no-playlist',
     '--use-extractors', 'twitter.*,periscope.*', '--socket-timeout', '8',
     '--retries', '1', '--dump-single-json', '--', 'https://x.com' + path,
-  ], { timeout: 25000, maxBuffer: 8 * 1024 * 1024 })
+  ], { timeout: 25000, maxBuffer: 8 * 1024 * 1024 }).catch(error => { throw new Error(resolverError(error)) })
   const info = JSON.parse(stdout)
   const video = info.formats?.findLast(f => f.protocol?.startsWith('m3u8') && f.vcodec !== 'none')
   if (!video) throw new Error('No HLS stream')
